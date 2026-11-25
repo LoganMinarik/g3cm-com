@@ -81,6 +81,7 @@
         var open = data.total - data.filled;
         if (stateEl && stateLabelEl) {
             stateEl.classList.toggle('is-closed', open === 0);
+            stateEl.removeAttribute('hidden');
             stateEl.classList.add('is-visible');
             setText(stateLabelEl, open === 0 ? 'Closed' : 'Open');
         }

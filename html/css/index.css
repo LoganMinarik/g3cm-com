@@ -3,6 +3,80 @@
     padding: 0;
     box-sizing: border-box;
 }
+
+/* ==========================================================================
+   ACCENT HEATMAP THEME — Edit these values to customize the site's colors
+   --------------------------------------------------------------------------
+   Replaces the flat accent color with a smooth, slowly drifting 2D noise
+   heatmap spanning continuously across the website.
+
+   html/js/index.js reads these CSS variables automatically on page load, so
+   changing any color or setting below updates the generated noise map too.
+
+   Color ramp order:  --accent-blue  <->  --accent-purple  <->  --accent-pink
+   Tip: Keep lightness balanced (~65%–75%) for crisp legibility on #0d1117.
+   ========================================================================== */
+:root {
+    /* Core heatmap palette (balanced & legible on #0d1117 / #161b22) */
+    --accent-blue: #2F6AFF;      /* Sky blue (cool end of heatmap) */
+    --accent-purple: #7800F6;    /* Luminous purple (midtone bridge) */
+    --accent-pink: #FF36E6;      /* Rose pink (warm end of heatmap) */
+
+    /* Solid fallback color (also used for subtle link hover underlines) */
+    --accent-fallback: #7800F6;
+
+    /* Size of one seamless noise tile across the screen (larger = broader blobs) */
+    --accent-noise-scale: 1200px;
+
+    /* Duration of one full drift cycle (larger = slower, calmer drift) */
+    --accent-drift-speed: 36s;
+
+    /* Noise map generator settings (read by html/js/index.js):
+       --accent-noise-seed: fixed integer so the pattern stays consistent every visit
+       --accent-noise-warp: 0 (soft clouds) to 1.2 (fluid swirling heatmap contours) */
+    --accent-noise-seed: 4217;
+    --accent-noise-warp: 0.65;
+
+    /* Pure-CSS heatmap fallback shown before JS paints the 2D Perlin noise map */
+    --accent-heatmap:
+        radial-gradient(circle at 20% 25%, var(--accent-pink) 0%, transparent 55%),
+        radial-gradient(circle at 80% 30%, var(--accent-blue) 0%, transparent 55%),
+        radial-gradient(circle at 50% 80%, var(--accent-purple) 0%, transparent 60%),
+        linear-gradient(135deg, var(--accent-blue), var(--accent-purple), var(--accent-pink));
+
+    animation:
+        accent-drift-x var(--accent-drift-speed) linear infinite,
+        accent-drift-y calc(var(--accent-drift-speed) * 1.47) linear infinite;
+}
+
+@property --heatmap-x {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+@property --heatmap-y {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+@keyframes accent-drift-x {
+    from { --heatmap-x: 0px; }
+    to   { --heatmap-x: var(--accent-noise-scale); }
+}
+
+@keyframes accent-drift-y {
+    from { --heatmap-y: 0px; }
+    to   { --heatmap-y: var(--accent-noise-scale); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        animation: none;
+    }
+}
+
 html {
     scroll-behavior: smooth;
 }
@@ -14,13 +88,42 @@ body {
     min-height: 100vh;
 }
 
+/* Shared heatmap text styling — keeps every accent text element aligned to one global map */
+a,
+.logo span,
+.hero-content h1 span,
+.info-block h3,
+.legal-block h3,
+.pricing-table td:last-child,
+.info-block .availability-state,
+.nav-panel a.active,
+.nav-panel a:hover,
+.contact-links a:hover,
+.stream-card:hover span:not(.stream-icon),
+.hero-links a:hover,
+.show-more-btn:hover,
+.cookie-btn:hover,
+.carousel-toggle:hover {
+    color: var(--accent-fallback);
+    background-image: var(--accent-heatmap);
+    background-position: var(--heatmap-x) var(--heatmap-y);
+    background-size: var(--accent-noise-scale) var(--accent-noise-scale);
+    background-repeat: repeat;
+    background-attachment: fixed;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
 a {
-    color: #58a6ff;
     text-decoration: none;
-    transition: color 0.2s;
+    transition: opacity 0.2s, text-decoration-color 0.2s;
 }
 a:hover {
-    color: #79c0ff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: var(--accent-pink);
 }
 
 .container {
@@ -51,9 +154,6 @@ header {
     font-weight: 800;
     letter-spacing: 0.5px;
     color: #e6edf3;
-}
-.logo span {
-    color: #58a6ff;
 }
 
 .hamburger {
@@ -123,19 +223,35 @@ header {
     gap: 8px;
 }
 .nav-panel.open {
-    transform: translateX(0);
+    transform: none;
 }
 .nav-panel a {
+    position: relative;
     font-size: 1.1rem;
     font-weight: 500;
     color: #e6edf3;
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    -webkit-text-fill-color: currentColor;
     padding: 12px 16px;
     border-radius: 8px;
+    text-decoration: none;
+}
+.nav-panel a::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: transparent;
+    z-index: -1;
     transition: background 0.2s;
 }
 .nav-panel a:hover {
+    text-decoration: none;
+}
+.nav-panel a:hover::before {
     background: #21262d;
-    color: #58a6ff;
 }
 
 section {
@@ -157,9 +273,6 @@ section {
     line-height: 1.15;
     margin-bottom: 16px;
 }
-.hero-content h1 span {
-    color: #58a6ff;
-}
 .hero-content .tagline {
     font-size: 1.2rem;
     font-weight: 500;
@@ -176,8 +289,10 @@ section {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
+    isolation: isolate;
 }
 .hero-links a {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -187,13 +302,34 @@ section {
     font-size: 0.95rem;
     border: 1px solid #30363d;
     background: #161b22;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
     color: #e6edf3;
-    transition: all 0.2s;
+    -webkit-text-fill-color: currentColor;
+    text-decoration: none;
+    transition: border-color 0.2s;
+}
+.hero-links a::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(#1c2128, #1c2128) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+    opacity: 0;
+    transition: opacity 0.2s;
 }
 .hero-links a:hover {
-    border-color: #58a6ff;
-    background: #1c2128;
-    color: #58a6ff;
+    text-decoration: none;
+    border-color: transparent;
+    background-color: transparent;
+}
+.hero-links a:hover::before {
+    opacity: 1;
 }
 
 #roster {
@@ -222,7 +358,10 @@ section {
     transition: border-color 0.2s, transform 0.2s;
 }
 .character-card:hover {
-    border-color: #58a6ff;
+    border-color: transparent;
+    background:
+        linear-gradient(#161b22, #161b22) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
     transform: translateY(-4px);
 }
 .character-card .char-img {
@@ -269,22 +408,44 @@ section {
     gap: 14px;
     padding: 20px;
     background: #161b22;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
     border: 1px solid #30363d;
     border-radius: 12px;
     color: #e6edf3;
+    -webkit-text-fill-color: currentColor;
     font-weight: 600;
     font-size: 1rem;
+    text-decoration: none;
     transition: border-color 0.2s, transform 0.2s;
 }
 .stream-card:hover {
-    border-color: #58a6ff;
+    text-decoration: none;
+    border-color: transparent;
+    background:
+        linear-gradient(#161b22, #161b22) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
     transform: translateY(-3px);
-    color: #58a6ff;
 }
 .stream-card .stream-icon {
+    display: inline-block;
     width: 24px;
     height: 24px;
     flex-shrink: 0;
+    background-color: var(--accent-fallback);
+    background-image: var(--accent-heatmap);
+    background-position: var(--heatmap-x) var(--heatmap-y);
+    background-size: var(--accent-noise-scale) var(--accent-noise-scale);
+    background-repeat: repeat;
+    background-attachment: fixed;
+    -webkit-mask-image: var(--icon);
+    mask-image: var(--icon);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
 }
 
 #contact {
@@ -299,10 +460,14 @@ section {
     font-size: 1rem;
     font-weight: 500;
     color: #8b949e;
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    -webkit-text-fill-color: currentColor;
     transition: color 0.2s;
 }
 .contact-links a:hover {
-    color: #58a6ff;
+    text-decoration: none;
 }
 
 footer {
@@ -316,8 +481,10 @@ footer {
 .show-more-wrapper {
     text-align: center;
     margin-top: 40px;
+    isolation: isolate;
 }
 .show-more-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -327,14 +494,35 @@ footer {
     font-size: 1rem;
     border: 1px solid #30363d;
     background: #161b22;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
     color: #e6edf3;
-    transition: all 0.2s;
+    -webkit-text-fill-color: currentColor;
+    text-decoration: none;
+    transition: border-color 0.2s;
     cursor: pointer;
 }
+.show-more-btn::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(#1c2128, #1c2128) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
 .show-more-btn:hover {
-    border-color: #58a6ff;
-    background: #1c2128;
-    color: #58a6ff;
+    text-decoration: none;
+    border-color: transparent;
+    background-color: transparent;
+}
+.show-more-btn:hover::before {
+    opacity: 1;
 }
 
 .carousel-section {
@@ -367,7 +555,10 @@ footer {
     transition: border-color 0.2s, transform 0.2s;
 }
 .carousel-card:hover {
-    border-color: #58a6ff;
+    border-color: transparent;
+    background:
+        linear-gradient(#161b22, #161b22) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
     transform: translateY(-4px);
 }
 .carousel-card .carousel-img {
@@ -406,8 +597,10 @@ footer {
     align-items: center;
     gap: 12px;
     margin-top: 20px;
+    isolation: isolate;
 }
 .carousel-toggle {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -417,13 +610,31 @@ footer {
     border: 1px solid #30363d;
     background: #161b22;
     color: #e6edf3;
+    -webkit-text-fill-color: currentColor;
     font-size: 1.1rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: border-color 0.2s;
+}
+.carousel-toggle::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(#161b22, #161b22) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+    opacity: 0;
+    transition: opacity 0.2s;
 }
 .carousel-toggle:hover {
-    border-color: #58a6ff;
-    color: #58a6ff;
+    border-color: transparent;
+    background-color: transparent;
+}
+.carousel-toggle:hover::before {
+    opacity: 1;
 }
 
 @keyframes scroll-right {
@@ -450,7 +661,6 @@ footer {
     font-size: 1.15rem;
     font-weight: 600;
     margin-bottom: 12px;
-    color: #58a6ff;
 }
 .info-block p,
 .info-block li {
@@ -488,7 +698,6 @@ footer {
     border-bottom: 1px solid #21262d;
 }
 .pricing-table td:last-child {
-    color: #58a6ff;
     font-weight: 600;
     text-align: right;
 }
@@ -496,23 +705,47 @@ footer {
     border-bottom: none;
 }
 .pricing-table tr:last-child td:last-child {
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
     color: #f0883e;
+    -webkit-text-fill-color: currentColor;
 }
 .info-block .availability-state {
-    display: none;
-    border-left: 3px solid #58a6ff;
-    padding-left: 12px;
+    position: relative;
+    padding-left: 15px;
     margin: 12px 0 16px;
     font-weight: 600;
     font-size: 1.05rem;
-    color: #58a6ff;
+}
+.info-block .availability-state::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 2px;
+    bottom: 2px;
+    width: 3px;
+    border-radius: 2px;
+    background-color: var(--accent-fallback);
+    background-image: var(--accent-heatmap);
+    background-position: var(--heatmap-x) var(--heatmap-y);
+    background-size: var(--accent-noise-scale) var(--accent-noise-scale);
+    background-repeat: repeat;
+    background-attachment: fixed;
 }
 .info-block .availability-state.is-visible {
     display: block;
 }
 .info-block .availability-state.is-closed {
-    border-left-color: #f0883e;
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
     color: #f0883e;
+    -webkit-text-fill-color: currentColor;
+}
+.info-block .availability-state.is-closed::before {
+    background-image: none;
+    background-color: #f0883e;
 }
 .highlight-box {
     background: #161b22;
@@ -556,16 +789,15 @@ footer {
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
+    isolation: isolate;
 }
 .cookie-content p {
     color: #8b949e;
     font-size: 0.85rem;
     margin: 0;
 }
-.cookie-content a {
-    color: #58a6ff;
-}
 .cookie-btn {
+    position: relative;
     flex-shrink: 0;
     padding: 8px 20px;
     border-radius: 8px;
@@ -574,13 +806,30 @@ footer {
     border: 1px solid #30363d;
     background: #21262d;
     color: #e6edf3;
+    -webkit-text-fill-color: currentColor;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: border-color 0.2s;
+}
+.cookie-btn::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(#1c2128, #1c2128) padding-box,
+        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+    opacity: 0;
+    transition: opacity 0.2s;
 }
 .cookie-btn:hover {
-    border-color: #58a6ff;
-    background: #1c2128;
-    color: #58a6ff;
+    border-color: transparent;
+    background-color: transparent;
+}
+.cookie-btn:hover::before {
+    opacity: 1;
 }
 
 @media (max-width: 640px) {
