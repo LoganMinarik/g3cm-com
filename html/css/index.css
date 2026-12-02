@@ -7,35 +7,48 @@
 /* ==========================================================================
    ACCENT HEATMAP THEME — Edit these values to customize the site's colors
    --------------------------------------------------------------------------
-   Replaces the flat accent color with a smooth, slowly drifting 2D noise
-   heatmap spanning continuously across the website.
+   Replaces the flat accent color with a smooth 2D Perlin noise heatmap
+   anchored to the page (it stays in place as you scroll instead of moving
+   with the screen). When the viewport or page grows, the canvas expands
+   using the same seeded noise map rather than stretching or tiling.
 
    html/js/index.js reads these CSS variables automatically on page load, so
    changing any color or setting below updates the generated noise map too.
 
    Color ramp order:  --accent-blue  <->  --accent-purple  <->  --accent-pink
-   Tip: Keep lightness balanced (~65%–75%) for crisp legibility on #0d1117.
+   Tip: Keep lightness balanced for crisp legibility on #0d1117 / #161b22.
    ========================================================================== */
 :root {
-    /* Core heatmap palette (balanced & legible on #0d1117 / #161b22) */
-    --accent-blue: #2F6AFF;      /* Sky blue (cool end of heatmap) */
-    --accent-purple: #7800F6;    /* Luminous purple (midtone bridge) */
-    --accent-pink: #FF36E6;      /* Rose pink (warm end of heatmap) */
+    /* Core heatmap palette */
+    --accent-blue: #2F6AFF;      /* Blue (cool end of heatmap) */
+    --accent-purple: #7800F6;    /* Purple (midtone bridge) */
+    --accent-pink: #FF36E6;      /* Pink (warm end of heatmap) */
 
     /* Solid fallback color (also used for subtle link hover underlines) */
     --accent-fallback: #7800F6;
 
-    /* Size of one seamless noise tile across the screen (larger = broader blobs) */
+    /* Static brand color for "C&M" in the top header logo */
+    --logo-accent: #58a6ff;
+
+    /* World-space size of one base noise cycle (larger = broader color pools).
+       Does NOT stretch when the window resizes — larger screens reveal more map. */
     --accent-noise-scale: 1200px;
 
-    /* Duration of one full drift cycle (larger = slower, calmer drift) */
+    /* Gentle drift around the page-locked map (set --accent-drift-radius: 0px
+       if you want the heatmap completely still) */
+    --accent-drift-radius: 80px;
     --accent-drift-speed: 36s;
 
     /* Noise map generator settings (read by html/js/index.js):
-       --accent-noise-seed: fixed integer so the pattern stays consistent every visit
+       --accent-noise-seed: fixed integer so the world map is identical every visit
        --accent-noise-warp: 0 (soft clouds) to 1.2 (fluid swirling heatmap contours) */
     --accent-noise-seed: 4217;
     --accent-noise-warp: 0.65;
+
+    /* Managed automatically by html/js/index.js to match the expanded canvas size */
+    --heatmap-map-w: 100vw;
+    --heatmap-map-h: 100vh;
+    --heatmap-overscan: 0px;
 
     /* Pure-CSS heatmap fallback shown before JS paints the 2D Perlin noise map */
     --accent-heatmap:
@@ -45,8 +58,8 @@
         linear-gradient(135deg, var(--accent-blue), var(--accent-purple), var(--accent-pink));
 
     animation:
-        accent-drift-x var(--accent-drift-speed) linear infinite,
-        accent-drift-y calc(var(--accent-drift-speed) * 1.47) linear infinite;
+        accent-drift-x var(--accent-drift-speed) ease-in-out infinite,
+        accent-drift-y calc(var(--accent-drift-speed) * 1.47) ease-in-out calc(var(--accent-drift-speed) * -0.37) infinite;
 }
 
 @property --heatmap-x {
@@ -62,13 +75,13 @@
 }
 
 @keyframes accent-drift-x {
-    from { --heatmap-x: 0px; }
-    to   { --heatmap-x: var(--accent-noise-scale); }
+    0%, 100% { --heatmap-x: calc(var(--accent-drift-radius) * -1); }
+    50%      { --heatmap-x: var(--accent-drift-radius); }
 }
 
 @keyframes accent-drift-y {
-    from { --heatmap-y: 0px; }
-    to   { --heatmap-y: var(--accent-noise-scale); }
+    0%, 100% { --heatmap-y: calc(var(--accent-drift-radius) * -1); }
+    50%      { --heatmap-y: var(--accent-drift-radius); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -88,9 +101,9 @@ body {
     min-height: 100vh;
 }
 
-/* Shared heatmap text styling — keeps every accent text element aligned to one global map */
+/* Shared page-anchored heatmap text styling — each element samples the global
+   world-space noise canvas at its own document position (--el-x, --el-y) */
 a,
-.logo span,
 .hero-content h1 span,
 .info-block h3,
 .legal-block h3,
@@ -106,10 +119,12 @@ a,
 .carousel-toggle:hover {
     color: var(--accent-fallback);
     background-image: var(--accent-heatmap);
-    background-position: var(--heatmap-x) var(--heatmap-y);
-    background-size: var(--accent-noise-scale) var(--accent-noise-scale);
-    background-repeat: repeat;
-    background-attachment: fixed;
+    background-position:
+        calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+        calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px));
+    background-size: var(--heatmap-map-w) var(--heatmap-map-h);
+    background-repeat: no-repeat;
+    background-attachment: scroll;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -154,6 +169,9 @@ header {
     font-weight: 800;
     letter-spacing: 0.5px;
     color: #e6edf3;
+}
+.logo span {
+    color: var(--logo-accent);
 }
 
 .hamburger {
@@ -319,7 +337,10 @@ section {
     border: 1px solid transparent;
     background:
         linear-gradient(#1c2128, #1c2128) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     opacity: 0;
     transition: opacity 0.2s;
 }
@@ -361,7 +382,10 @@ section {
     border-color: transparent;
     background:
         linear-gradient(#161b22, #161b22) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     transform: translateY(-4px);
 }
 .character-card .char-img {
@@ -424,7 +448,10 @@ section {
     border-color: transparent;
     background:
         linear-gradient(#161b22, #161b22) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     transform: translateY(-3px);
 }
 .stream-card .stream-icon {
@@ -434,10 +461,12 @@ section {
     flex-shrink: 0;
     background-color: var(--accent-fallback);
     background-image: var(--accent-heatmap);
-    background-position: var(--heatmap-x) var(--heatmap-y);
-    background-size: var(--accent-noise-scale) var(--accent-noise-scale);
-    background-repeat: repeat;
-    background-attachment: fixed;
+    background-position:
+        calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+        calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px));
+    background-size: var(--heatmap-map-w) var(--heatmap-map-h);
+    background-repeat: no-repeat;
+    background-attachment: scroll;
     -webkit-mask-image: var(--icon);
     mask-image: var(--icon);
     -webkit-mask-repeat: no-repeat;
@@ -512,7 +541,10 @@ footer {
     border: 1px solid transparent;
     background:
         linear-gradient(#1c2128, #1c2128) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     opacity: 0;
     transition: opacity 0.2s;
 }
@@ -558,7 +590,10 @@ footer {
     border-color: transparent;
     background:
         linear-gradient(#161b22, #161b22) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     transform: translateY(-4px);
 }
 .carousel-card .carousel-img {
@@ -625,7 +660,10 @@ footer {
     border: 1px solid transparent;
     background:
         linear-gradient(#161b22, #161b22) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     opacity: 0;
     transition: opacity 0.2s;
 }
@@ -728,10 +766,12 @@ footer {
     border-radius: 2px;
     background-color: var(--accent-fallback);
     background-image: var(--accent-heatmap);
-    background-position: var(--heatmap-x) var(--heatmap-y);
-    background-size: var(--accent-noise-scale) var(--accent-noise-scale);
-    background-repeat: repeat;
-    background-attachment: fixed;
+    background-position:
+        calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+        calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px));
+    background-size: var(--heatmap-map-w) var(--heatmap-map-h);
+    background-repeat: no-repeat;
+    background-attachment: scroll;
 }
 .info-block .availability-state.is-visible {
     display: block;
@@ -820,7 +860,10 @@ footer {
     border: 1px solid transparent;
     background:
         linear-gradient(#1c2128, #1c2128) padding-box,
-        var(--accent-heatmap) var(--heatmap-x) var(--heatmap-y) / var(--accent-noise-scale) var(--accent-noise-scale) repeat fixed border-box;
+        var(--accent-heatmap)
+            calc(var(--heatmap-x) - var(--el-x, 0px) - var(--heatmap-overscan, 0px))
+            calc(var(--heatmap-y) - var(--el-y, 0px) - var(--heatmap-overscan, 0px))
+            / var(--heatmap-map-w) var(--heatmap-map-h) no-repeat scroll border-box;
     opacity: 0;
     transition: opacity 0.2s;
 }
