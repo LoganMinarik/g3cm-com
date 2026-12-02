@@ -20,12 +20,12 @@
    ========================================================================== */
 :root {
     /* Core heatmap palette */
-    --accent-blue: #2F6AFF;      /* Blue (cool end of heatmap) */
+    --accent-blue: #58a6ff;      /* Blue (cool end of heatmap) */
     --accent-purple: #7800F6;    /* Purple (midtone bridge) */
     --accent-pink: #FF36E6;      /* Pink (warm end of heatmap) */
 
     /* Solid fallback color (also used for subtle link hover underlines) */
-    --accent-fallback: #7800F6;
+    --accent-fallback: #58a6ff;
 
     /* Static brand color for "C&M" in the top header logo */
     --logo-accent: #58a6ff;
@@ -572,10 +572,14 @@ footer {
     display: flex;
     gap: 24px;
     width: fit-content;
-    animation: scroll-right 40s linear infinite;
+    will-change: transform;
+    cursor: grab;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
 }
-.carousel-track:hover {
-    animation-play-state: paused;
+.carousel-track.is-dragging {
+    cursor: grabbing;
 }
 .carousel-card {
     width: 220px;
@@ -601,6 +605,8 @@ footer {
     aspect-ratio: 1 / 1;
     object-fit: cover;
     display: block;
+    -webkit-user-drag: none;
+    user-select: none;
 }
 .carousel-card .carousel-placeholder {
     width: 100%;
@@ -673,11 +679,6 @@ footer {
 }
 .carousel-toggle:hover::before {
     opacity: 1;
-}
-
-@keyframes scroll-right {
-    0% { transform: translateX(-50%); }
-    100% { transform: translateX(0); }
 }
 
 .commissions-section {

@@ -51,17 +51,120 @@ navLinks.forEach(link => {
 
 var carouselTrack = document.getElementById('carouselTrack');
 if (carouselTrack) {
-    var cards = Array.from(carouselTrack.children);
-    cards.forEach(function (c) { carouselTrack.appendChild(c.cloneNode(true)); });
+    // Duplicate the cards so the loop has no visible seam while auto-scrolling.
+    var originalCards = Array.from(carouselTrack.children);
+    originalCards.forEach(function (c) { carouselTrack.appendChild(c.cloneNode(true)); });
 
     var toggle = document.getElementById('carouselToggle');
+    var LOOP_SECONDS = 40;       // full trip across one card set, same as before
+    var setWidth = 0;            // width of one full set including its gaps (px)
+    var offset = 0;              // current translateX (px)
+    var speed = 0;               // px per second
+    var isDragging = false;
+    var isHovering = false;
+    var userPaused = false;
+    var pointerId = null;
+    var lastPointerX = 0;
+    var lastFrameTime = 0;
+
+    function measureSetWidth() {
+        var count = originalCards.length;
+        var firstClone = carouselTrack.children[count];
+        if (!firstClone) return carouselTrack.scrollWidth / 2;
+        var width = firstClone.offsetLeft - carouselTrack.children[0].offsetLeft;
+        return width > 0 ? width : carouselTrack.scrollWidth / 2;
+    }
+
+    // Keep offset in (-setWidth, 0] so the repeated cards wrap seamlessly.
+    function wrapOffset(value) {
+        if (setWidth <= 0) return 0;
+        value = value % setWidth;
+        if (value > 0) value -= setWidth;
+        return value;
+    }
+
+    function applyOffset() {
+        carouselTrack.style.transform = 'translateX(' + offset + 'px)';
+    }
+
+    function refreshMetrics() {
+        setWidth = measureSetWidth();
+        speed = setWidth / LOOP_SECONDS;
+        offset = wrapOffset(offset);
+        applyOffset();
+    }
+
+    function tick(time) {
+        if (!lastFrameTime) lastFrameTime = time;
+        var dt = (time - lastFrameTime) / 1000;
+        lastFrameTime = time;
+        if (dt > 0.1) dt = 0.1; // avoid a big jump after the tab is inactive
+
+        if (!userPaused && !isHovering && !isDragging) {
+            offset = wrapOffset(offset + speed * dt);
+            applyOffset();
+        }
+        requestAnimationFrame(tick);
+    }
+
+    carouselTrack.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        isDragging = true;
+        pointerId = e.pointerId;
+        lastPointerX = e.clientX;
+        lastFrameTime = 0;
+        carouselTrack.classList.add('is-dragging');
+        if (carouselTrack.setPointerCapture) {
+            try { carouselTrack.setPointerCapture(pointerId); } catch (err) {}
+        }
+        e.preventDefault();
+    });
+
+    carouselTrack.addEventListener('pointermove', function (e) {
+        if (!isDragging || e.pointerId !== pointerId) return;
+        var dx = e.clientX - lastPointerX;
+        lastPointerX = e.clientX;
+        offset = wrapOffset(offset + dx);
+        applyOffset();
+    });
+
+    function endDrag(e) {
+        if (!isDragging) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+        isDragging = false;
+        pointerId = null;
+        lastFrameTime = 0;
+        carouselTrack.classList.remove('is-dragging');
+    }
+
+    carouselTrack.addEventListener('pointerup', endDrag);
+    carouselTrack.addEventListener('pointercancel', endDrag);
+    carouselTrack.addEventListener('lostpointercapture', endDrag);
+
+    // Preserve the old "hover to pause" behaviour for mouse users only, so a
+    // touch tap never leaves the carousel stuck in a hover-paused state.
+    carouselTrack.addEventListener('pointerenter', function (e) {
+        if (e.pointerType === 'mouse') isHovering = true;
+    });
+    carouselTrack.addEventListener('pointerleave', function (e) {
+        if (e.pointerType === 'mouse') isHovering = false;
+    });
+
+    // Stop the browser's native image drag from hijacking the gesture.
+    carouselTrack.addEventListener('dragstart', function (e) { e.preventDefault(); });
+
     if (toggle) {
         toggle.addEventListener('click', function () {
-            var paused = carouselTrack.style.animationPlayState === 'paused';
-            carouselTrack.style.animationPlayState = paused ? 'running' : 'paused';
-            toggle.textContent = paused ? '\u23F8' : '\u25B6';
+            userPaused = !userPaused;
+            toggle.textContent = userPaused ? '\u25B6' : '\u23F8';
         });
     }
+
+    window.addEventListener('resize', refreshMetrics);
+    window.addEventListener('load', refreshMetrics);
+
+    refreshMetrics();
+    requestAnimationFrame(tick);
 }
 
 // Page-anchored world-space 2D Perlin noise heatmap generator.
